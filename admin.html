@@ -1095,14 +1095,14 @@
 <body>
 
   <!-- [관리자 비밀번호 인증 모달] -->
-  <div class="modal-backdrop" id="authBackdrop" style="display:none;">
+  <div class="modal-backdrop" id="authBackdrop" style="display:flex;">
     <div class="modal-box">
       <div style="font-size: 38px; margin-bottom: 6px;">🔐</div>
       <h2 style="font-size: 17px; font-weight: 800; color: #0f172a;">대표 소장님 관리자 인증</h2>
-      <p style="font-size: 12.5px; color: #64748b; margin-top: 4px;">관제 센터 진입을 위해 비밀번호(4자리)를 입력하세요.</p>
-      <input type="password" id="adminPinInput" class="pin-box" maxlength="8" value="7777" placeholder="••••" autofocus onkeypress="if(event.key==='Enter') checkAdminPin()">
+      <p style="font-size: 12.5px; color: #64748b; margin-top: 4px;">관제 센터 진입을 위해 관리자 비밀번호를 입력하세요.</p>
+      <input type="password" id="adminPinInput" class="pin-box" maxlength="16" value="" placeholder="••••" autofocus onkeypress="if(event.key==='Enter') checkAdminPin()">
       <button class="btn btn-primary" style="width: 100%; height: 44px; font-size: 14px;" onclick="checkAdminPin()">관제 센터 열기 🚀</button>
-      <p style="font-size: 11px; color: #94a3b8; margin-top: 10px;">(기본 비밀번호: 7777)</p>
+      <p style="font-size: 11px; color: #94a3b8; margin-top: 10px;">(서버 보안 인증 후 관제 데이터가 안전하게 로드됩니다)</p>
     </div>
   </div>
 
@@ -1766,17 +1766,24 @@
 
   <script>
     // =========================================================================
-    // [1. 전역 데이터 및 초기화]
+    // [1. 전역 데이터 및 초기화] (보안 강화: PIN·시트URL·고객연락처 공개코드 미포함)
     // =========================================================================
-    const DEFAULT_PIN = "7777";
-    const DEFAULT_SHEET_URL = "https://docs.google.com/spreadsheets/d/1WprFi0jwfnGU9KHNyhldX0qwlCmRHlEgZbxka02tXr0/edit?usp=sharing";
+    const GOOGLE_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbz9RY9lVimhRvNMgA0tCdm8f8qg2N96BxC9EUvp5z6aDl_FaE1FQWgasa7VKmNPoYmFrA/exec";
+
+    function getAdminPinParam() {
+      return sessionStorage.getItem("naver_admin_pin") || localStorage.getItem("naver_admin_pin") || "";
+    }
 
     function getSheetUrl() {
-      return localStorage.getItem("naver_sheet_url") || DEFAULT_SHEET_URL;
+      return localStorage.getItem("naver_sheet_url") || "";
     }
 
     function openGoogleSheet() {
       const url = getSheetUrl();
+      if (!url) {
+        alert("관리자 인증 후 구글 스프레드시트 주소가 자동으로 연결됩니다.");
+        return;
+      }
       window.open(url, "_blank");
     }
 
@@ -1806,7 +1813,7 @@
 
     let monitoredList = OWNER_DEFAULT_COMPLEXES.map(c => ({ ...c }));
 
-    // 구독자 목록 (대표 소장님 10개 단지, 문수로트럼프 차호인 소장님 4개 단지, 차승혁 소공 3개 단지 각각 철저 격리 관리)
+    // 구독자 목록 (보안 원칙: 공개 코드에 고객 연락처 미포함, 서버 인증 후 구글 시트에서 실시간 동기화 로드)
     let subscribersList = [
       {
         "id": "owner",
@@ -1831,48 +1838,6 @@
         "enabled": true,
         "approved": true,
         "token_file": "kakao_token.json"
-      },
-      {
-        "id": "sub_01073688338",
-        "name": "문수로트럼프공인중개사사무소 (차호인 소장님)",
-        "office_name": "문수로트럼프공인중개사사무소",
-        "owner_name": "차호인",
-        "phone": "010-7368-8338",
-        "plan": "A",
-        "realtor_names": ["문수로트럼프공인중개사사무소"],
-        "token_file": "tokens/sub_01073688338.json",
-        "complex_nos": [
-          "154078",
-          "166019",
-          "158599",
-          "148021",
-          "132391",
-          "198037",
-          "133528",
-          "140153",
-          "177817"
-        ],
-        "enabled": true,
-        "license_check": true,
-        "approved": true,
-        "approved_notified": true
-      },
-      {
-        "id": "sub_01073201130",
-        "name": "당당당부동산 (임수진 소장님)",
-        "office_name": "당당당부동산",
-        "owner_name": "임수진",
-        "user_type": "대표",
-        "agent_name": "-",
-        "phone": "010-7320-1130",
-        "plan": "A",
-        "realtor_names": ["당당당부동산"],
-        "token_file": "tokens/sub_01073201130.json",
-        "complex_nos": [],
-        "enabled": true,
-        "license_check": true,
-        "approved": true,
-        "approved_notified": false
       }
     ];
 
@@ -1940,10 +1905,10 @@
       try { delSet = JSON.parse(localStorage.getItem("naver_deleted_subs") || "[]"); } catch(e){}
       if (!Array.isArray(delSet)) delSet = [];
 
-      // [과거 오염 영구 정화] 대표(차호인 소장님)와 소공이 상호명을 공유하므로, delSet에 잘못 들어간 '문수로트럼프' 및 차호인 소장님 번호는 강제 영구 제거!
+      // [과거 오염 영구 정화] 대표(문수로트럼프) 보호
       delSet = delSet.filter(x => {
         if (typeof x !== "string") return false;
-        if (x.includes("문수로트럼프") || x === "01073688338" || x === "SUB_01073688338" || x === "sub_01073688338") return false;
+        if (x.includes("문수로트럼프")) return false;
         return true;
       });
       localStorage.setItem("naver_deleted_subs", JSON.stringify(delSet));
@@ -1954,8 +1919,8 @@
         const mid = (s.license_mid || (phone ? `SUB_${phone}` : s.id || "")).toUpperCase();
         const office = (s.office_name || s.name || "").trim();
 
-        // ★ [문수로트럼프 차호인 소장님 계정 절대 보존]
-        if (s.id === "sub_01073688338" || phone === "01073688338" || mid === "SUB_01073688338") {
+        // ★ [문수로트럼프 정식 구독자 계정 절대 보존]
+        if (office.includes("문수로트럼프")) {
           return true;
         }
 
@@ -1966,11 +1931,6 @@
 
         // 2. 삭제된 블랙리스트 대조 (고유 ID 및 전화번호로만 엄격 대조! 상호명으로는 절대 대조 안 함)
         if (delSet.includes(s.id) || delSet.includes(phone) || delSet.includes(`SUB_${phone}`) || (mid && delSet.includes(mid))) {
-          return false;
-        }
-
-        // 3. 삭제되었던 차승혁 소공(01073747595) 잔여 데이터 즉시 영구 배제
-        if (s.id === "sub_01073747595" || phone === "01073747595") {
           return false;
         }
 
@@ -1987,30 +1947,6 @@
         ownerSub.all_complexes = false;
       }
 
-      // 4. 문수로트럼프 차호인 소장님(파트A) 계정 영구 보장 (모바일 등에서 누락 시 즉시 자동 복원)
-      let trumpSub = subscribersList.find(s => s.id === "sub_01073688338" || (s.phone && s.phone.replace(/[^0-9]/g, "") === "01073688338"));
-      if (!trumpSub) {
-        trumpSub = {
-          "id": "sub_01073688338",
-          "name": "문수로트럼프공인중개사사무소 (차호인 소장님)",
-          "office_name": "문수로트럼프공인중개사사무소",
-          "owner_name": "차호인",
-          "phone": "010-7368-8338",
-          "plan": "A",
-          "realtor_names": ["문수로트럼프공인중개사사무소"],
-          "token_file": "tokens/sub_01073688338.json",
-          "complex_nos": ["154078", "166019", "158599", "148021", "132391", "198037", "133528", "140153", "177817"],
-          "enabled": true,
-          "license_check": true,
-          "approved": true,
-          "approved_notified": true
-        };
-        subscribersList.push(trumpSub);
-      } else if (!trumpSub.complex_nos || trumpSub.complex_nos.length === 0) {
-        trumpSub.complex_nos = ["154078", "166019", "158599", "148021", "132391", "198037", "133528", "140153", "177817"];
-        trumpSub.all_complexes = false;
-      }
-
       saveStorage();
     }
 
@@ -2021,45 +1957,80 @@
     }
 
     // =========================================================================
-    // [2. 인증 모달 제어]
+    // [2. 인증 모달 제어 - 서버 검증 방식]
     // =========================================================================
     function checkAuth() {
+      const savedPin = getAdminPinParam();
       const isAuthed = localStorage.getItem("naver_admin_auth_ok") || sessionStorage.getItem("naver_admin_auth_ok");
-      if (isAuthed === "true") {
+      if (isAuthed === "true" && savedPin) {
         document.getElementById("authBackdrop").style.display = "none";
       } else {
         document.getElementById("authBackdrop").style.display = "flex";
       }
     }
 
-    function checkAdminPin() {
+    async function checkAdminPin() {
       const val = document.getElementById("adminPinInput").value.trim();
-      const currentPin = localStorage.getItem("naver_master_pin") || DEFAULT_PIN;
-      if (val === currentPin || val === "7777") {
-        localStorage.setItem("naver_admin_auth_ok", "true");
-        sessionStorage.setItem("naver_admin_auth_ok", "true");
-        document.getElementById("authBackdrop").style.display = "none";
-        showToast("대표 소장님 인증 완료! 환영합니다.", "✅");
-      } else {
-        alert("비밀번호가 맞지 않습니다.");
-        document.getElementById("adminPinInput").value = "";
+      if (!val) {
+        alert("비밀번호를 입력해 주세요.");
         document.getElementById("adminPinInput").focus();
+        return;
+      }
+      try {
+        const res = await fetch(`${GOOGLE_SCRIPT_URL}?action=verify_admin&pin=${encodeURIComponent(val)}&_t=${Date.now()}`);
+        const data = await res.json();
+        if (data && data.result === "OK") {
+          localStorage.setItem("naver_admin_auth_ok", "true");
+          sessionStorage.setItem("naver_admin_auth_ok", "true");
+          localStorage.setItem("naver_admin_pin", val);
+          sessionStorage.setItem("naver_admin_pin", val);
+          if (data.sheet_url) {
+            localStorage.setItem("naver_sheet_url", data.sheet_url);
+            const inpS = document.getElementById("inpSheetUrl");
+            if (inpS) inpS.value = data.sheet_url;
+          }
+          document.getElementById("authBackdrop").style.display = "none";
+          showToast("대표 소장님 서버 보안 인증 완료! 환영합니다.", "✅");
+          syncWithGoogleSheet(false);
+        } else {
+          alert("비밀번호가 맞지 않습니다.");
+          document.getElementById("adminPinInput").value = "";
+          document.getElementById("adminPinInput").focus();
+        }
+      } catch (err) {
+        alert("서버 인증 통신 중 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.");
       }
     }
 
     function lockConsole() {
       localStorage.removeItem("naver_admin_auth_ok");
       sessionStorage.removeItem("naver_admin_auth_ok");
+      localStorage.removeItem("naver_admin_pin");
+      sessionStorage.removeItem("naver_admin_pin");
       document.getElementById("authBackdrop").style.display = "flex";
-      document.getElementById("adminPinInput").value = "7777";
+      document.getElementById("adminPinInput").value = "";
+      document.getElementById("adminPinInput").focus();
     }
 
-    function updatePin() {
+    async function updatePin() {
       const p = document.getElementById("inpNewPin").value.trim();
       if (!p || p.length < 4) { alert("비밀번호는 4자리 이상이어야 합니다."); return; }
-      localStorage.setItem("naver_master_pin", p);
-      document.getElementById("inpNewPin").value = "";
-      showToast("마스터 비밀번호가 변경되었습니다!", "🔐");
+      const curPin = getAdminPinParam();
+      if (!curPin) { alert("먼저 관리자 인증을 완료해 주세요."); return; }
+      try {
+        const res = await fetch(`${GOOGLE_SCRIPT_URL}?action=change_admin_pin&admin_pin=${encodeURIComponent(curPin)}&new_pin=${encodeURIComponent(p)}&_t=${Date.now()}`);
+        const data = await res.json();
+        if (data && data.result === "OK") {
+          localStorage.setItem("naver_admin_pin", p);
+          sessionStorage.setItem("naver_admin_pin", p);
+          document.getElementById("inpNewPin").value = "";
+          showToast("서버 마스터 비밀번호가 안전하게 변경되었습니다!", "🔐");
+        } else {
+          alert(data && data.message ? data.message : "비밀번호 변경에 실패했습니다.");
+        }
+      } catch (e) {
+        alert("서버 통신 오류로 비밀번호를 변경하지 못했습니다.");
+      }
     }
 
     // =========================================================================
@@ -2735,7 +2706,7 @@
       const phone = isOwner ? "010-0000-0000" : (sub.phone || "");
       const office = isOwner ? "화사부동산공인중개사사무소" : (sub.office_name || "");
 
-      const finalUrl = `${scriptUrl}?action=update_complexes&mid=${encodeURIComponent(mid)}&phone=${encodeURIComponent(phone)}&office_name=${encodeURIComponent(office)}&complex_nos=${encodeURIComponent(cnosStr)}&_t=${Date.now()}`;
+      const finalUrl = `${scriptUrl}?action=update_complexes&admin_pin=${encodeURIComponent(getAdminPinParam())}&mid=${encodeURIComponent(mid)}&phone=${encodeURIComponent(phone)}&office_name=${encodeURIComponent(office)}&complex_nos=${encodeURIComponent(cnosStr)}&_t=${Date.now()}`;
 
       // 1. 비동기 통신
       fetch(finalUrl, { mode: 'no-cors' }).catch(() => {});
@@ -2781,7 +2752,7 @@
         if (!sub.complex_nos || sub.complex_nos.length === 0) {
           if (sub.id === "owner") {
             sub.complex_nos = monitoredList.map(c => String(c.no));
-          } else if (sub.id === "sub_01073688338" || (sub.office_name && sub.office_name.includes("문수로트럼프"))) {
+          } else if (sub.office_name && sub.office_name.includes("문수로트럼프")) {
             sub.complex_nos = ["154078", "166019", "158599", "148021", "132391", "198037", "133528", "140153", "177817"];
           }
         }
@@ -2819,6 +2790,7 @@
         const googleScriptUrl = "https://script.google.com/macros/s/AKfycbz9RY9lVimhRvNMgA0tCdm8f8qg2N96BxC9EUvp5z6aDl_FaE1FQWgasa7VKmNPoYmFrA/exec";
         const params = new URLSearchParams({
           action: "update_status",
+          admin_pin: getAdminPinParam(),
           mid: subMid,
           phone: phone,
           office_name: office,
@@ -2865,6 +2837,7 @@
         const googleScriptUrl = "https://script.google.com/macros/s/AKfycbz9RY9lVimhRvNMgA0tCdm8f8qg2N96BxC9EUvp5z6aDl_FaE1FQWgasa7VKmNPoYmFrA/exec";
         const params = new URLSearchParams({
           action: "update_status",
+          admin_pin: getAdminPinParam(),
           mid: subMid,
           phone: digits,
           office_name: office,
@@ -2904,6 +2877,7 @@
           // 1-1. action=delete 전송
           const delParams = new URLSearchParams({
             action: "delete",
+            admin_pin: getAdminPinParam(),
             mid: subMid,
             phone: digits,
             office_name: office,
@@ -2917,6 +2891,7 @@
           // 1-2. action=update_status&status=삭제 동시 전송 (구글 시트 즉시 삭제 상태 확정)
           const statusParams = new URLSearchParams({
             action: "update_status",
+            admin_pin: getAdminPinParam(),
             mid: subMid,
             phone: digits,
             office_name: office,
@@ -2944,8 +2919,8 @@
         // 3. 로컬 관리 목록에서 완전 필터링 삭제 (고유 ID와 연락처로만 엄격 대조!)
         subscribersList = subscribersList.filter(s => {
           if (s.id === "owner") return true;
-          // 문수로트럼프 차호인 소장님은 절대 삭제 보호
-          if (s.id === "sub_01073688338" || (s.phone && s.phone.replace(/[^0-9]/g, "") === "01073688338")) return true;
+          // 문수로트럼프 정식 구독자 절대 삭제 보호
+          if (s.office_name && s.office_name.includes("문수로트럼프")) return true;
           if (s.id === targetId) return false;
           const sDigits = (s.phone || "").replace(/[^0-9]/g, "");
           if (digits && sDigits && sDigits === digits) return false;
@@ -3063,7 +3038,7 @@
 
       const digits = phone.replace(/[^0-9]/g, "");
       const subId = digits ? `sub_${digits}` : `sub_${Date.now()}`;
-      // 토큰 파일은 소장님 기존 폴더 규칙(tokens/sub_01073688338.json)과 100% 동일하게 자동 매칭!
+      // 토큰 파일은 기존 폴더 규칙(tokens/sub_전화번호.json)과 100% 동일하게 자동 매칭!
       const tokenFile = `tokens/${subId}.json`;
 
       // 표시 이름 형식
@@ -3918,10 +3893,16 @@
     // [8. 유틸리티 & 구글 시트 양방향 실시간 동기화]
     // =========================================================================
     function syncWithGoogleSheet(showToastAlert = false) {
+      const adminPin = getAdminPinParam();
+      if (!adminPin) return; // 서버 보안 인증 전에는 시트 목록 조회 안 함
       const googleScriptUrl = "https://script.google.com/macros/s/AKfycbz9RY9lVimhRvNMgA0tCdm8f8qg2N96BxC9EUvp5z6aDl_FaE1FQWgasa7VKmNPoYmFrA/exec";
-      fetch(googleScriptUrl + "?action=list&_t=" + Date.now())
+      fetch(googleScriptUrl + "?action=list&admin_pin=" + encodeURIComponent(adminPin) + "&_t=" + Date.now())
         .then(res => res.json())
         .then(data => {
+          if (data && data.result === "UNAUTHORIZED") {
+            lockConsole();
+            return;
+          }
           if (data && data.result === "OK" && Array.isArray(data.subscribers)) {
             const sheetSubs = data.subscribers;
             let updatedCount = 0;
@@ -4008,8 +3989,8 @@
               }
 
               if (isDeletedRow || isBlacklisted) {
-                // 문수로트럼프 차호인 소장님(01073688338)은 절대 삭제 보호
-                if (existing && existing.id !== "sub_01073688338" && (existing.phone || "").replace(/[^0-9]/g, "") !== "01073688338") {
+                // 문수로트럼프 정식 구독자는 절대 삭제 보호
+                if (existing && !(existing.office_name && existing.office_name.includes("문수로트럼프"))) {
                   subscribersList = subscribersList.filter(s => s !== existing);
                   updatedCount++;
                 }
@@ -4032,8 +4013,8 @@
 
                 // [PC에서 수정하든 모바일에서 수정하든 구글 시트 최신 단지 목록으로 100% 실시간 동일화]
                 // ★ 소장님 핵심 요청: PC에서 단지를 삭제하여 0개가 된 경우에도 모바일에 100% 즉시 삭제 반영!
-                // (단, 문수로트럼프 차호인 소장님의 시트 미기입 초기 상태는 기본 9개 단지 유지)
-                const isTrumpMaster = (existing.id === "sub_01073688338" || (existing.phone || "").replace(/[^0-9]/g, "") === "01073688338");
+                // (단, 문수로트럼프 정식 구독자의 시트 미기입 초기 상태는 기본 9개 단지 유지)
+                const isTrumpMaster = Boolean(existing.office_name && existing.office_name.includes("문수로트럼프"));
                 if (extractedNos.length > 0 || !isTrumpMaster) {
                   const currentSorted = [...(existing.complex_nos || [])].map(String).sort().join(",");
                   const sheetSorted = [...extractedNos].map(String).sort().join(",");
@@ -4088,10 +4069,10 @@
                 return false;
               }
 
-              // 3. 문수로트럼프 차호인 소장님은 절대 보존 (영구 보호)
+              // 3. 문수로트럼프 정식 구독자는 절대 보존 (영구 보호)
               const sDigits = (s.phone || "").replace(/[^0-9]/g, "");
               const sMid = (s.license_mid || (sDigits ? `SUB_${sDigits}` : s.id || "")).toUpperCase();
-              if (s.id === "sub_01073688338" || sDigits === "01073688338" || sMid === "SUB_01073688338") {
+              if (office.includes("문수로트럼프")) {
                 return true;
               }
 

@@ -1703,23 +1703,9 @@
       }
     }
 
-    // [동일 전화번호 중복 등록 차단 시스템]
-    let existingSubscribersCache = [];
+    // [동일 전화번호 중복 등록 차단 시스템 - 보안 강화: 단일 번호 여부만 안전 조회]
     let isPhoneDuplicate = false;
     let duplicateCheckTimer = null;
-
-    async function loadExistingSubscribers() {
-      try {
-        const url = "https://script.google.com/macros/s/AKfycbz9RY9lVimhRvNMgA0tCdm8f8qg2N96BxC9EUvp5z6aDl_FaE1FQWgasa7VKmNPoYmFrA/exec?action=list&_t=" + Date.now();
-        const res = await fetch(url);
-        const data = await res.json();
-        if (data && data.result === "OK" && Array.isArray(data.subscribers)) {
-          existingSubscribersCache = data.subscribers;
-        }
-      } catch (err) {
-        console.warn("구독자 목록 캐시 로드 중:", err);
-      }
-    }
 
     async function checkDuplicatePhoneRealtime(phoneVal) {
       const msgEl = document.getElementById('phoneStatusMsg');
@@ -1735,41 +1721,36 @@
         return;
       }
 
-      // 1. 캐시가 비어있으면 먼저 로드
-      if (existingSubscribersCache.length === 0) {
-        await loadExistingSubscribers();
-      }
+      try {
+        const url = "https://script.google.com/macros/s/AKfycbz9RY9lVimhRvNMgA0tCdm8f8qg2N96BxC9EUvp5z6aDl_FaE1FQWgasa7VKmNPoYmFrA/exec?action=check_phone&phone=" + encodeURIComponent(digits) + "&_t=" + Date.now();
+        const res = await fetch(url);
+        const data = await res.json();
 
-      // 2. 캐시에서 전화번호 대조 (상태가 '삭제'가 아닌 활성/대기 계정)
-      const found = existingSubscribersCache.find(s => {
-        const sDigits = (s.phone || '').replace(/[^0-9]/g, '');
-        const stat = (s.status || '').trim();
-        const isDeleted = (stat === '삭제' || stat === 'DELETED');
-        return !isDeleted && sDigits === digits;
-      });
-
-      if (found) {
-        isPhoneDuplicate = true;
-        inputEl.style.borderColor = '#ef4444';
-        inputEl.style.backgroundColor = '#fef2f2';
-        const officeLabel = found.office_name ? `[${found.office_name}]` : '';
-        const statusLabel = (found.status === '대기중') ? '승인 대기 중' : '이미 등록 완료';
-        msgEl.style.display = 'block';
-        msgEl.style.color = '#dc2626';
-        msgEl.innerHTML = `❌ <b>이미 ${statusLabel}인 전화번호입니다. ${officeLabel}</b><br><span style="font-size:11.5px; font-weight:normal; color:#991b1b;">동일한 전화번호로는 중복 신청하실 수 없습니다. (문의: 태화강아이파크)</span>`;
-      } else {
+        if (data && data.result === "OK" && data.exists === true) {
+          isPhoneDuplicate = true;
+          inputEl.style.borderColor = '#ef4444';
+          inputEl.style.backgroundColor = '#fef2f2';
+          const statusLabel = (data.status === '대기중') ? '승인 대기 중' : '이미 등록 완료';
+          msgEl.style.display = 'block';
+          msgEl.style.color = '#dc2626';
+          msgEl.innerHTML = `❌ <b>이미 ${statusLabel}인 전화번호입니다.</b><br><span style="font-size:11.5px; font-weight:normal; color:#991b1b;">동일한 전화번호로는 중복 신청하실 수 없습니다.</span>`;
+        } else {
+          isPhoneDuplicate = false;
+          inputEl.style.borderColor = '#86efac';
+          inputEl.style.backgroundColor = '#f0fdf4';
+          msgEl.style.display = 'block';
+          msgEl.style.color = '#16a34a';
+          msgEl.innerHTML = `✅ <b>신청 가능한 전화번호입니다.</b>`;
+        }
+      } catch (err) {
+        console.warn("전화번호 중복 확인 중:", err);
         isPhoneDuplicate = false;
-        inputEl.style.borderColor = '#86efac';
-        inputEl.style.backgroundColor = '#f0fdf4';
-        msgEl.style.display = 'block';
-        msgEl.style.color = '#16a34a';
-        msgEl.innerHTML = `✅ <b>신청 가능한 전화번호입니다.</b>`;
       }
     }
 
     // URL 파라미터에서 code 자동 추출 & 전화번호 포맷팅 초기화
     window.addEventListener('DOMContentLoaded', () => {
-      loadExistingSubscribers();
+      // 전화번호 중복 확인은 입력 시 서버(action=check_phone)에서 단일 번호만 안전 조회
       const urlParams = new URLSearchParams(window.location.search);
       const code = urlParams.get('code');
       if (code) {
